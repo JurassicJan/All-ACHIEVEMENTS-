@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "advancement_order",
+	"version": "${version}",
+	"name": "All Advancements - feste Reihenfolge",
+	"description": "Gibt eine feste Reihenfolge fuer alle Advancements vor und zaehlt nur das vorgegebene.",
+	"authors": ["Jan"],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["de.jurassicjan.advorder.AdvancementOrderMod"],
+		"client": ["de.jurassicjan.advorder.client.AdvancementHud"]
+	},
+	"mixins": ["advancement_order.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.0",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

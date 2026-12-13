@@ -1,0 +1,43 @@
+name: Build Mod
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.0
+
+      - name: Build
+        run: gradle build --no-daemon
+
+      - name: Jar hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: advancement-order
+          path: build/libs/*.jar
+
+      - name: Grafik fuer den Spieltest installieren
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
+
+      - name: Spieltest
+        run: xvfb-run -a gradle runClientGameTest --no-daemon --stacktrace
+
+      - name: Screenshots hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/run/clientGameTest/screenshots
+          if-no-files-found: ignore

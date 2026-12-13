@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "advancement_order_test",
+	"version": "1.0.0",
+	"name": "Advancement Order Test",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["de.jurassicjan.advorder.test.OrderClientTest"]
+	}
+}
