@@ -1,6 +1,6 @@
 # All Advancements – feste Reihenfolge
 
-Fabric-Mod für Minecraft 26.4. Die Leiste oben zeigt, welches Advancement als nächstes dran ist. Die komplette Liste steht in [REIHENFOLGE.md](REIHENFOLGE.md).
+Fabric-Mod für Minecraft 26.4. Die Leiste oben zeigt, welches Advancement als nächstes dran ist. Die Reihenfolge ist zufällig: Jede Welt bekommt ihre eigene (aus dem Welt-Seed) und behält sie.
 
 ## Regeln
 
@@ -13,6 +13,6 @@ Fabric-Mod für Minecraft 26.4. Die Leiste oben zeigt, welches Advancement als n
 
 Fabric Loader, Fabric API (26.4) und die Jar aus diesem Projekt in den `mods`-Ordner legen. Die Jar gibt es unter **Actions → letzter Lauf → Artifacts → advancement-order**.
 
-## Eigene Reihenfolge
+## Feste oder eigene Reihenfolge
 
-Nach dem ersten Start liegt `config/advancement_order.json` im Spielordner. Die Zeilen dort kann man umsortieren oder löschen, am besten vor dem Start einer neuen Welt.
+Nach dem ersten Start liegt `config/advancement_order.json` im Spielordner. Mit `"zufaellig": false` gilt die feste Liste aus [REIHENFOLGE.md](REIHENFOLGE.md); deren Zeilen kann man umsortieren oder löschen. Am besten vor dem Start einer neuen Welt ändern.

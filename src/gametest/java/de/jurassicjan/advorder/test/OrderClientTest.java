@@ -20,14 +20,18 @@ public class OrderClientTest implements FabricClientGameTest {
 			check(AdvancementOrder.size() == 127, "erwartet 127, ist " + AdvancementOrder.size());
 			context.takeScreenshot("start");
 
+			// Gemischt: nicht die ersten Eintraege der Liste
+			check(!(AdvancementOrder.get(0).getPath().equals("story/root")
+					&& AdvancementOrder.get(1).getPath().equals("story/mine_stone")), "Reihenfolge ist nicht gemischt");
+
 			// Nicht an der Reihe: zaehlt nicht
-			game.getServer().runCommand("advancement grant @a only minecraft:story/mine_stone");
+			game.getServer().runCommand("advancement grant @a only " + id(5));
 			context.waitTicks(10);
 			expect(context, game, 0);
-			check(!isDone(game, 1), "gesperrtes Advancement wurde abgeschlossen");
+			check(!isDone(game, 5), "gesperrtes Advancement wurde abgeschlossen");
 
 			// An der Reihe: zaehlt
-			game.getServer().runCommand("advancement grant @a only minecraft:story/root");
+			game.getServer().runCommand("advancement grant @a only " + id(0));
 			context.waitTicks(10);
 			expect(context, game, 1);
 
@@ -39,6 +43,10 @@ public class OrderClientTest implements FabricClientGameTest {
 			context.waitTicks(100);
 			context.takeScreenshot("after_two");
 		}
+	}
+
+	private static String id(int index) {
+		return AdvancementOrder.get(index).toString();
 	}
 
 	private static boolean isDone(TestSingleplayerContext game, int index) {

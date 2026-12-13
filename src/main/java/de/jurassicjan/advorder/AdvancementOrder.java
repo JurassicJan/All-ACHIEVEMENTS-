@@ -8,8 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 
 import com.google.gson.JsonElement;
@@ -22,7 +24,7 @@ import net.minecraft.server.MinecraftServer;
 
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Die Reihenfolge aus config/advancement_order.json. */
+/** Die Advancements aus config/advancement_order.json, standardmaessig pro Welt gemischt. */
 public final class AdvancementOrder {
 	private static final String DEFAULT = "/assets/advancement_order/default_order.json";
 	private static List<Identifier> ids = List.of();
@@ -80,7 +82,15 @@ public final class AdvancementOrder {
 			}
 		}
 
-		return new ArrayList<>(result);
+		List<Identifier> list = new ArrayList<>(result);
+
+		// Ohne den Eintrag (auch in aelteren Config-Dateien) wird gemischt.
+		if (!json.has("zufaellig") || json.get("zufaellig").getAsBoolean()) {
+			// Aus dem Welt-Seed: jede Welt anders, nach einem Neustart gleich.
+			Collections.shuffle(list, new Random(server.overworld().getSeed()));
+		}
+
+		return list;
 	}
 
 	public static int size() {

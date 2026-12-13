@@ -1,4 +1,6 @@
-# Reihenfolge
+# Feste Reihenfolge
+
+Gilt nur mit `"zufaellig": false` in der Config. Standardmäßig wird gemischt.
 
 | Nr. | Advancement | ID |
 |---|---|---|
