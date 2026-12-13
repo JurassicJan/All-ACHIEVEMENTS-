@@ -55,7 +55,7 @@ public class AdvancementHud implements ClientModInitializer {
 	private static void draw(GuiGraphicsExtractor graphics) {
 		StatePayload current = state;
 
-		if (current == null) {
+		if (current == null || current.total() == 0) {
 			return;
 		}
 

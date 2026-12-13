@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
 
 import com.google.gson.JsonElement;
@@ -24,11 +23,12 @@ import net.minecraft.server.MinecraftServer;
 
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Die Advancements aus config/advancement_order.json, standardmaessig pro Welt gemischt. */
+/** Die Advancements aus config/advancement_order.json, bei /start standardmaessig gemischt. */
 public final class AdvancementOrder {
 	private static final String DEFAULT = "/assets/advancement_order/default_order.json";
 	private static List<Identifier> ids = List.of();
 	private static Set<Identifier> idSet = Set.of();
+	private static boolean random = true;
 
 	private AdvancementOrder() {
 	}
@@ -82,15 +82,19 @@ public final class AdvancementOrder {
 			}
 		}
 
-		List<Identifier> list = new ArrayList<>(result);
+		random = !json.has("zufaellig") || json.get("zufaellig").getAsBoolean();
+		return new ArrayList<>(result);
+	}
 
-		// Ohne den Eintrag (auch in aelteren Config-Dateien) wird gemischt.
-		if (!json.has("zufaellig") || json.get("zufaellig").getAsBoolean()) {
-			// Aus dem Welt-Seed: jede Welt anders, nach einem Neustart gleich.
-			Collections.shuffle(list, new Random(server.overworld().getSeed()));
+	/** Die Reihenfolge fuer einen neuen Durchgang. */
+	public static List<String> newQueue() {
+		List<String> queue = new ArrayList<>(ids.stream().map(Identifier::toString).toList());
+
+		if (random) {
+			Collections.shuffle(queue);
 		}
 
-		return list;
+		return queue;
 	}
 
 	public static int size() {

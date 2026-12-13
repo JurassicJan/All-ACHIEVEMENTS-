@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementProgress;
@@ -15,12 +16,19 @@ import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
-/** Fortschritt eines Spielers: die Zahl der geschafften Vorgaben. */
+/** Der Durchgang eines Spielers: geschaffte Vorgaben und die noch offenen in ihrer Reihenfolge. */
 public final class Progress {
-	/** Wird mit dem Spieler gespeichert und bleibt beim Tod erhalten. */
-	public static final AttachmentType<Integer> DONE = AttachmentRegistry.create(
-			Identifier.fromNamespaceAndPath(AdvancementOrderMod.MOD_ID, "done"),
-			builder -> builder.persistent(Codec.INT).copyOnDeath());
+	public record Run(int total, List<String> queue) {
+		static final Codec<Run> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				Codec.INT.fieldOf("total").forGetter(Run::total),
+				Codec.STRING.listOf().fieldOf("queue").forGetter(Run::queue)
+		).apply(instance, Run::new));
+	}
+
+	/** Wird mit dem Spieler gespeichert und bleibt beim Tod erhalten. Fehlt bis /start. */
+	public static final AttachmentType<Run> RUN = AttachmentRegistry.create(
+			Identifier.fromNamespaceAndPath(AdvancementOrderMod.MOD_ID, "run"),
+			builder -> builder.persistent(Run.CODEC).copyOnDeath());
 
 	private Progress() {
 	}
@@ -29,8 +37,50 @@ public final class Progress {
 		// Laedt die Klasse, damit der Speicher-Typ beim Start registriert wird.
 	}
 
+	public static boolean isRunning(ServerPlayer player) {
+		Run run = player.getAttached(RUN);
+		return run != null && !run.queue().isEmpty();
+	}
+
 	public static int done(ServerPlayer player) {
-		return Math.min(player.getAttachedOrElse(DONE, 0), AdvancementOrder.size());
+		Run run = player.getAttached(RUN);
+		return run == null ? 0 : run.total() - run.queue().size();
+	}
+
+	/** 0, solange nicht gestartet wurde. */
+	public static int total(ServerPlayer player) {
+		Run run = player.getAttached(RUN);
+		return run == null ? 0 : run.total();
+	}
+
+	/** Die ID der aktuellen Vorgabe oder leer. */
+	public static String current(ServerPlayer player) {
+		return isRunning(player) ? player.getAttached(RUN).queue().get(0) : "";
+	}
+
+	static void start(MinecraftServer server, ServerPlayer player) {
+		List<String> queue = AdvancementOrder.newQueue();
+		player.setAttached(RUN, new Run(queue.size(), List.copyOf(queue)));
+		reset(server, player);
+	}
+
+	/** Stellt die aktuelle Vorgabe ans Ende. Der Zaehler bleibt gleich. */
+	static String skip(MinecraftServer server, ServerPlayer player) {
+		if (!isRunning(player)) {
+			return "not_running";
+		}
+
+		Run run = player.getAttached(RUN);
+
+		if (run.queue().size() < 2) {
+			return "last";
+		}
+
+		List<String> queue = new ArrayList<>(run.queue());
+		queue.add(queue.remove(0));
+		player.setAttached(RUN, new Run(run.total(), List.copyOf(queue)));
+		reset(server, player);
+		return "done";
 	}
 
 	/** true, wenn dieses Kriterium ein Advancement abschliessen wuerde, das nicht an der Reihe ist. */
@@ -39,10 +89,8 @@ public final class Progress {
 			return false; // Rezepte usw. bleiben unberuehrt
 		}
 
-		int done = done(player);
-
-		if (done < AdvancementOrder.size() && AdvancementOrder.get(done).equals(holder.id())) {
-			return false;
+		if (!isRunning(player) || current(player).equals(holder.id().toString())) {
+			return false; // vor /start ist alles normal
 		}
 
 		// Teilfortschritt (z. B. einzelne Biome) ist erlaubt, nur der letzte Schritt ist gesperrt.
@@ -62,44 +110,61 @@ public final class Progress {
 
 	/** Prueft einmal pro Tick, ob die aktuelle Vorgabe geschafft ist. */
 	static void tick(MinecraftServer server, ServerPlayer player) {
-		int size = AdvancementOrder.size();
-
-		if (!player.hasAttached(DONE)) {
-			player.setAttached(DONE, 0);
-			reset(server, player, 0);
-		}
-
-		int done = done(player);
-
-		if (done >= size) {
+		if (!isRunning(player)) {
 			return;
 		}
 
-		AdvancementHolder current = server.getAdvancements().get(AdvancementOrder.get(done));
+		Run run = player.getAttached(RUN);
+		Identifier id = Identifier.parse(run.queue().get(0));
+		AdvancementHolder current = server.getAdvancements().get(id);
 
-		if (current == null || !player.getAdvancements().getOrStartProgress(current).isDone()) {
+		if (current == null) {
+			// Gibt es nicht mehr (z. B. Datapack entfernt)
+			List<String> queue = new ArrayList<>(run.queue());
+			queue.remove(0);
+			player.setAttached(RUN, new Run(run.total() - 1, List.copyOf(queue)));
 			return;
 		}
 
-		player.setAttached(DONE, done + 1);
+		if (!player.getAdvancements().getOrStartProgress(current).isDone()) {
+			return;
+		}
 
-		if (done + 1 < size) {
-			if (sameEvent(current.id(), AdvancementOrder.get(done + 1))) {
-				complete(server, player, done + 1);
-			} else {
-				reset(server, player, done + 1);
-			}
+		List<String> queue = new ArrayList<>(run.queue());
+		queue.remove(0);
+		String twin = twin(id);
+		boolean twinOpen = twin != null && queue.remove(twin);
+
+		if (twinOpen) {
+			queue.add(0, twin);
+		}
+
+		player.setAttached(RUN, new Run(run.total(), List.copyOf(queue)));
+
+		if (twinOpen) {
+			complete(server, player); // zaehlt im naechsten Tick
+		} else {
+			reset(server, player);
 		}
 	}
 
 	/** Diese Paare werden von derselben Aktion ausgeloest (Nether bzw. End betreten). */
-	private static boolean sameEvent(Identifier first, Identifier second) {
-		String pair = first.getPath() + " " + second.getPath();
-		return pair.equals("story/enter_the_nether nether/root") || pair.equals("story/enter_the_end end/root");
+	private static String twin(Identifier id) {
+		return switch (id.toString()) {
+			case "minecraft:story/enter_the_nether" -> "minecraft:nether/root";
+			case "minecraft:nether/root" -> "minecraft:story/enter_the_nether";
+			case "minecraft:story/enter_the_end" -> "minecraft:end/root";
+			case "minecraft:end/root" -> "minecraft:story/enter_the_end";
+			default -> null;
+		};
 	}
 
-	private static void complete(MinecraftServer server, ServerPlayer player, int index) {
-		AdvancementHolder holder = server.getAdvancements().get(AdvancementOrder.get(index));
+	private static AdvancementHolder currentHolder(MinecraftServer server, ServerPlayer player) {
+		return isRunning(player) ? server.getAdvancements().get(Identifier.parse(current(player))) : null;
+	}
+
+	private static void complete(MinecraftServer server, ServerPlayer player) {
+		AdvancementHolder holder = currentHolder(server, player);
 
 		if (holder == null) {
 			return;
@@ -110,9 +175,9 @@ public final class Progress {
 		remaining.forEach(criterion -> player.getAdvancements().award(holder, criterion));
 	}
 
-	/** War die neue Vorgabe schon vorher erledigt (alte Welt), muss sie erneut gemacht werden. */
-	private static void reset(MinecraftServer server, ServerPlayer player, int index) {
-		AdvancementHolder holder = server.getAdvancements().get(AdvancementOrder.get(index));
+	/** War die neue Vorgabe schon vorher erledigt, muss sie erneut gemacht werden. */
+	private static void reset(MinecraftServer server, ServerPlayer player) {
+		AdvancementHolder holder = currentHolder(server, player);
 
 		if (holder == null || !player.getAdvancements().getOrStartProgress(holder).isDone()) {
 			return;

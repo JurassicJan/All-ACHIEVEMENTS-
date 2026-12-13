@@ -1,5 +1,8 @@
 package de.jurassicjan.advorder.test;
 
+import java.util.List;
+
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -16,51 +19,68 @@ public class OrderClientTest implements FabricClientGameTest {
 		try (TestSingleplayerContext game = context.worldBuilder().create()) {
 			game.getConnection().waitForChunksRender();
 			context.waitTicks(20);
-			expect(context, game, 0);
 			check(AdvancementOrder.size() == 127, "erwartet 127, ist " + AdvancementOrder.size());
+			expect(context, game, 0, 0);
+
+			command(context, game, "execute as @a run start");
+			expect(context, game, 0, 127);
 			context.takeScreenshot("start");
 
-			// Gemischt: nicht die ersten Eintraege der Liste
-			check(!(AdvancementOrder.get(0).getPath().equals("story/root")
-					&& AdvancementOrder.get(1).getPath().equals("story/mine_stone")), "Reihenfolge ist nicht gemischt");
-
 			// Nicht an der Reihe: zaehlt nicht
-			game.getServer().runCommand("advancement grant @a only " + id(5));
-			context.waitTicks(10);
-			expect(context, game, 0);
-			check(!isDone(game, 5), "gesperrtes Advancement wurde abgeschlossen");
+			String locked = queued(game, 5);
+			command(context, game, "advancement grant @a only " + locked);
+			expect(context, game, 0, 127);
+			check(!isDone(game, locked), "gesperrtes Advancement wurde abgeschlossen");
 
-			// An der Reihe: zaehlt
-			game.getServer().runCommand("advancement grant @a only " + id(0));
-			context.waitTicks(10);
-			expect(context, game, 1);
+			// Skip: neue Aufgabe, gleicher Zaehler
+			String skipped = queued(game, 0);
+			String next = queued(game, 1);
+			command(context, game, "execute as @a run skip");
+			expect(context, game, 0, 127);
+			check(queued(game, 0).equals(next) && queued(game, 126).equals(skipped), "skip hat nicht verschoben");
+
+			// Feste Testfaelle: Nether betreten zaehlt fuer beide
+			game.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).setAttached(Progress.RUN,
+					new Progress.Run(4, List.of("minecraft:story/enter_the_nether", "minecraft:story/mine_stone",
+							"minecraft:nether/root", "minecraft:story/upgrade_tools"))));
+			command(context, game, "advancement grant @a only minecraft:story/enter_the_nether");
+			expect(context, game, 2, 4);
 
 			// Alles auf einmal: es zaehlt trotzdem nur die naechste Vorgabe
-			game.getServer().runCommand("advancement grant @a everything");
-			context.waitTicks(10);
-			expect(context, game, 2);
-			check(!isDone(game, 2), "uebernaechstes Advancement wurde abgeschlossen");
+			command(context, game, "advancement grant @a everything");
+			expect(context, game, 3, 4);
+			check(!isDone(game, "minecraft:story/upgrade_tools"), "uebernaechstes Advancement wurde abgeschlossen");
 			context.waitTicks(100);
-			context.takeScreenshot("after_two");
+			context.takeScreenshot("after_three");
 		}
 	}
 
-	private static String id(int index) {
-		return AdvancementOrder.get(index).toString();
+	private static void command(ClientGameTestContext context, TestSingleplayerContext game, String command) {
+		game.getServer().runCommand(command);
+		context.waitTicks(10);
 	}
 
-	private static boolean isDone(TestSingleplayerContext game, int index) {
+	private static String queued(TestSingleplayerContext game, int index) {
+		return game.getServer().computeOnServer(server ->
+				server.getPlayerList().getPlayers().get(0).getAttached(Progress.RUN).queue().get(index));
+	}
+
+	private static boolean isDone(TestSingleplayerContext game, String id) {
 		return game.getServer().computeOnServer(server -> {
 			ServerPlayer player = server.getPlayerList().getPlayers().get(0);
-			return player.getAdvancements().getOrStartProgress(server.getAdvancements().get(AdvancementOrder.get(index))).isDone();
+			return player.getAdvancements().getOrStartProgress(server.getAdvancements().get(Identifier.parse(id))).isDone();
 		});
 	}
 
-	private static void expect(ClientGameTestContext context, TestSingleplayerContext game, int done) {
-		int server = game.getServer().computeOnServer(s -> Progress.done(s.getPlayerList().getPlayers().get(0)));
-		check(server == done, "Server zaehlt " + server + " statt " + done);
-		int client = context.computeOnClient(c -> AdvancementHud.state() == null ? -1 : AdvancementHud.state().done());
-		check(client == done, "Anzeige zeigt " + client + " statt " + done);
+	private static void expect(ClientGameTestContext context, TestSingleplayerContext game, int done, int total) {
+		String server = game.getServer().computeOnServer(s -> {
+			ServerPlayer player = s.getPlayerList().getPlayers().get(0);
+			return Progress.done(player) + "/" + Progress.total(player);
+		});
+		check(server.equals(done + "/" + total), "Server zaehlt " + server + " statt " + done + "/" + total);
+		String client = context.computeOnClient(c -> AdvancementHud.state() == null ? "-"
+				: AdvancementHud.state().done() + "/" + AdvancementHud.state().total());
+		check(client.equals(done + "/" + total), "Anzeige zeigt " + client + " statt " + done + "/" + total);
 	}
 
 	private static void check(boolean condition, String message) {

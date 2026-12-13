@@ -9,12 +9,15 @@ import org.slf4j.LoggerFactory;
 
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -25,7 +28,7 @@ public class AdvancementOrderMod implements ModInitializer {
 	public static final String MOD_ID = "advancement_order";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	private static final Map<UUID, Integer> SENT = new HashMap<>();
+	private static final Map<UUID, String> SENT = new HashMap<>();
 
 	@Override
 	public void onInitialize() {
@@ -37,7 +40,17 @@ public class AdvancementOrderMod implements ModInitializer {
 			AdvancementOrder.load(server);
 			SENT.clear();
 		});
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> SENT.remove(handler.getPlayer().getUUID()));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			SENT.remove(handler.getPlayer().getUUID());
+
+			if (!Progress.isRunning(handler.getPlayer())) {
+				handler.getPlayer().sendSystemMessage(Component.translatable("advancement_order.hint"));
+			}
+		});
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+			dispatcher.register(Commands.literal("start").executes(context -> start(context.getSource().getPlayerOrException())));
+			dispatcher.register(Commands.literal("skip").executes(context -> skip(context.getSource().getPlayerOrException())));
+		});
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (AdvancementOrder.size() == 0) {
@@ -51,28 +64,46 @@ public class AdvancementOrderMod implements ModInitializer {
 		});
 	}
 
+	private static int start(ServerPlayer player) {
+		if (Progress.isRunning(player)) {
+			player.sendSystemMessage(Component.translatable("advancement_order.start.running"));
+			return 0;
+		}
+
+		Progress.start(player.level().getServer(), player);
+		player.sendSystemMessage(Component.translatable("advancement_order.start.done"));
+		return 1;
+	}
+
+	private static int skip(ServerPlayer player) {
+		String key = Progress.skip(player.level().getServer(), player);
+		player.sendSystemMessage(Component.translatable("advancement_order.skip." + key));
+		return key.equals("done") ? 1 : 0;
+	}
+
 	private static void sync(MinecraftServer server, ServerPlayer player) {
 		int done = Progress.done(player);
+		int total = Progress.total(player);
+		String id = Progress.current(player);
+		String signature = done + "/" + total + " " + id;
 
-		if (Integer.valueOf(done).equals(SENT.get(player.getUUID())) || !ServerPlayNetworking.canSend(player, StatePayload.TYPE)) {
+		if (signature.equals(SENT.get(player.getUUID())) || !ServerPlayNetworking.canSend(player, StatePayload.TYPE)) {
 			return;
 		}
 
-		String id = "";
 		ItemStack icon = ItemStack.EMPTY;
 		Component title = Component.empty();
 		Component description = Component.empty();
+		AdvancementHolder holder = id.isEmpty() ? null : server.getAdvancements().get(Identifier.parse(id));
 
-		if (done < AdvancementOrder.size()) {
-			AdvancementHolder holder = server.getAdvancements().get(AdvancementOrder.get(done));
+		if (holder != null) {
 			DisplayInfo display = holder.value().display().orElseThrow();
-			id = holder.id().toString();
 			icon = display.icon().create();
 			title = display.title();
 			description = display.description();
 		}
 
-		ServerPlayNetworking.send(player, new StatePayload(done, AdvancementOrder.size(), id, icon, title, description));
-		SENT.put(player.getUUID(), done);
+		ServerPlayNetworking.send(player, new StatePayload(done, total, id, icon, title, description));
+		SENT.put(player.getUUID(), signature);
 	}
 }

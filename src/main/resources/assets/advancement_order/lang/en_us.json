@@ -1,4 +1,10 @@
 {
-	"advancement_order.hud.of": "of",
-	"advancement_order.hud.finished": "All advancements completed!"
+ "advancement_order.hud.of": "of",
+ "advancement_order.hud.finished": "All advancements completed!",
+ "advancement_order.hint": "Type /start to begin the advancement challenge.",
+ "advancement_order.start.done": "Go! Use /skip to skip a task.",
+ "advancement_order.start.running": "The challenge is already running.",
+ "advancement_order.skip.done": "Skipped. The task comes back at the end.",
+ "advancement_order.skip.last": "This is the last task.",
+ "advancement_order.skip.not_running": "No challenge running. Type /start."
 }

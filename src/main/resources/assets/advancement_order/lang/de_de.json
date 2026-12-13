@@ -1,4 +1,10 @@
 {
-	"advancement_order.hud.of": "von",
-	"advancement_order.hud.finished": "Alle Advancements geschafft!"
+ "advancement_order.hud.of": "von",
+ "advancement_order.hud.finished": "Alle Advancements geschafft!",
+ "advancement_order.hint": "Schreib /start, um die Advancement-Challenge zu starten.",
+ "advancement_order.start.done": "Los geht's! Mit /skip kannst du eine Aufgabe überspringen.",
+ "advancement_order.start.running": "Die Challenge läuft schon.",
+ "advancement_order.skip.done": "Übersprungen. Die Aufgabe kommt am Ende wieder.",
+ "advancement_order.skip.last": "Das ist die letzte Aufgabe.",
+ "advancement_order.skip.not_running": "Es läuft keine Challenge. Schreib /start."
 }
