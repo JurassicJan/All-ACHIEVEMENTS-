@@ -67,9 +67,9 @@ public class AdvancementOrderMod implements ModInitializer {
 			AdvancementHolder holder = server.getAdvancements().get(AdvancementOrder.get(done));
 			DisplayInfo display = holder.value().display().orElseThrow();
 			id = holder.id().toString();
-			icon = display.getIcon().create();
-			title = display.getTitle();
-			description = display.getDescription();
+			icon = display.icon().create();
+			title = display.title();
+			description = display.description();
 		}
 
 		ServerPlayNetworking.send(player, new StatePayload(done, AdvancementOrder.size(), id, icon, title, description));
