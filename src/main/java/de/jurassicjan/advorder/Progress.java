@@ -18,10 +18,15 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 /** Der Durchgang eines Spielers: geschaffte Vorgaben und die noch offenen in ihrer Reihenfolge. */
 public final class Progress {
-	public record Run(int total, List<String> queue) {
+	public record Run(int total, List<String> queue, long ticks) {
+		Run with(int newTotal, List<String> newQueue) {
+			return new Run(newTotal, List.copyOf(newQueue), ticks);
+		}
+
 		static final Codec<Run> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.INT.fieldOf("total").forGetter(Run::total),
-				Codec.STRING.listOf().fieldOf("queue").forGetter(Run::queue)
+				Codec.STRING.listOf().fieldOf("queue").forGetter(Run::queue),
+				Codec.LONG.optionalFieldOf("ticks", 0L).forGetter(Run::ticks)
 		).apply(instance, Run::new));
 	}
 
@@ -53,6 +58,12 @@ public final class Progress {
 		return run == null ? 0 : run.total();
 	}
 
+	/** Gespielte Zeit seit /start in Sekunden (20 Ticks). Steht still, wenn das Spiel pausiert. */
+	public static int seconds(ServerPlayer player) {
+		Run run = player.getAttached(RUN);
+		return run == null ? 0 : (int) (run.ticks() / 20);
+	}
+
 	/** Die ID der aktuellen Vorgabe oder leer. */
 	public static String current(ServerPlayer player) {
 		return isRunning(player) ? player.getAttached(RUN).queue().get(0) : "";
@@ -60,7 +71,7 @@ public final class Progress {
 
 	static void start(MinecraftServer server, ServerPlayer player) {
 		List<String> queue = AdvancementOrder.newQueue();
-		player.setAttached(RUN, new Run(queue.size(), List.copyOf(queue)));
+		player.setAttached(RUN, new Run(queue.size(), List.copyOf(queue), 0L));
 		reset(server, player);
 	}
 
@@ -78,7 +89,7 @@ public final class Progress {
 
 		List<String> queue = new ArrayList<>(run.queue());
 		queue.add(queue.remove(0));
-		player.setAttached(RUN, new Run(run.total(), List.copyOf(queue)));
+		player.setAttached(RUN, run.with(run.total(), queue));
 		reset(server, player);
 		return "done";
 	}
@@ -115,6 +126,8 @@ public final class Progress {
 		}
 
 		Run run = player.getAttached(RUN);
+		run = new Run(run.total(), run.queue(), run.ticks() + 1);
+		player.setAttached(RUN, run);
 		Identifier id = Identifier.parse(run.queue().get(0));
 		AdvancementHolder current = server.getAdvancements().get(id);
 
@@ -122,7 +135,7 @@ public final class Progress {
 			// Gibt es nicht mehr (z. B. Datapack entfernt)
 			List<String> queue = new ArrayList<>(run.queue());
 			queue.remove(0);
-			player.setAttached(RUN, new Run(run.total() - 1, List.copyOf(queue)));
+			player.setAttached(RUN, run.with(run.total() - 1, queue));
 			return;
 		}
 
@@ -139,7 +152,7 @@ public final class Progress {
 			queue.add(0, twin);
 		}
 
-		player.setAttached(RUN, new Run(run.total(), List.copyOf(queue)));
+		player.setAttached(RUN, run.with(run.total(), queue));
 
 		if (twinOpen) {
 			complete(server, player); // zaehlt im naechsten Tick

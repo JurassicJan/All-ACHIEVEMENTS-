@@ -23,7 +23,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import de.jurassicjan.advorder.AdvancementOrderMod;
 import de.jurassicjan.advorder.StatePayload;
 
-/** Die Leiste oben: Zaehler, Symbol, englischer Name, Name in der Spielsprache, Aufgabe. */
+/** Die Leiste oben: Zaehler, Symbol, englischer Name, Name in der Spielsprache, Timer, Aufgabe. */
 public class AdvancementHud implements ClientModInitializer {
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GRAY = 0xFFBBBBBB;
@@ -85,7 +85,11 @@ public class AdvancementHud implements ClientModInitializer {
 		int countWidth = Math.max(32, Math.max(font.width(count) * 2, font.width(total)));
 		int iconWidth = finished ? 0 : 38;
 		int nameWidth = Math.max(font.width(name) * 2, font.width(subtitle));
-		int width = 6 + countWidth + 6 + iconWidth + nameWidth + 6;
+		int seconds = current.seconds();
+		Component timer = Component.literal(String.format("%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60));
+		// Breite aus lauter Nullen, damit die Leiste nicht jede Sekunde wackelt
+		int timerWidth = font.width("00:00:00");
+		int width = 6 + countWidth + 6 + iconWidth + nameWidth + 12 + timerWidth + 6;
 		int left = (graphics.guiWidth() - width) / 2;
 		int top = 4;
 
@@ -114,6 +118,8 @@ public class AdvancementHud implements ClientModInitializer {
 		if (!subtitle.isEmpty()) {
 			graphics.text(font, subtitle, x, top + 27, GRAY);
 		}
+
+		graphics.text(font, timer, left + width - 6 - timerWidth, top + 16, finished ? 0xFF55FF55 : WHITE);
 
 		// Aufgabe unter der Leiste
 		if (!finished) {
