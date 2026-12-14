@@ -85,8 +85,7 @@ public class AdvancementOrderMod implements ModInitializer {
 		int done = Progress.done(player);
 		int total = Progress.total(player);
 		String id = Progress.current(player);
-		int seconds = Progress.seconds(player);
-		String signature = done + "/" + total + " " + seconds + " " + id;
+		String signature = done + "/" + total + " " + id;
 
 		if (signature.equals(SENT.get(player.getUUID())) || !ServerPlayNetworking.canSend(player, StatePayload.TYPE)) {
 			return;
@@ -104,7 +103,7 @@ public class AdvancementOrderMod implements ModInitializer {
 			description = display.description();
 		}
 
-		ServerPlayNetworking.send(player, new StatePayload(done, total, id, icon, title, description, seconds));
+		ServerPlayNetworking.send(player, new StatePayload(done, total, id, icon, title, description));
 		SENT.put(player.getUUID(), signature);
 	}
 }

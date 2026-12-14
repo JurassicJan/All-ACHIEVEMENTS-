@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /** Server -> Client: was die Anzeige zeigen soll. */
-public record StatePayload(int done, int total, String advancement, ItemStack icon, Component title, Component description, int seconds)
+public record StatePayload(int done, int total, String advancement, ItemStack icon, Component title, Component description)
 		implements CustomPacketPayload {
 	public static final Type<StatePayload> TYPE =
 			new Type<>(Identifier.fromNamespaceAndPath(AdvancementOrderMod.MOD_ID, "state"));
@@ -22,7 +22,6 @@ public record StatePayload(int done, int total, String advancement, ItemStack ic
 			ItemStack.OPTIONAL_STREAM_CODEC, StatePayload::icon,
 			ComponentSerialization.STREAM_CODEC, StatePayload::title,
 			ComponentSerialization.STREAM_CODEC, StatePayload::description,
-			ByteBufCodecs.VAR_INT, StatePayload::seconds,
 			StatePayload::new);
 
 	@Override

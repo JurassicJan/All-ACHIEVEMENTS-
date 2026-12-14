@@ -26,12 +26,6 @@ public class OrderClientTest implements FabricClientGameTest {
 			expect(context, game, 0, 127);
 			context.takeScreenshot("start");
 
-			// Timer laeuft ab /start und kommt in der Anzeige an
-			int before = seconds(game);
-			context.waitTicks(100);
-			check(seconds(game) >= before + 4, "Timer laeuft nicht: " + before + " -> " + seconds(game));
-			int shown = context.computeOnClient(c -> AdvancementHud.state().seconds());
-			check(Math.abs(seconds(game) - shown) <= 1, "Anzeige zeigt " + shown + " s statt " + seconds(game));
 
 			// Nicht an der Reihe: zaehlt nicht
 			String locked = queued(game, 5);
@@ -49,7 +43,7 @@ public class OrderClientTest implements FabricClientGameTest {
 			// Feste Testfaelle: Nether betreten zaehlt fuer beide
 			game.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).setAttached(Progress.RUN,
 					new Progress.Run(4, List.of("minecraft:story/enter_the_nether", "minecraft:story/mine_stone",
-							"minecraft:nether/root", "minecraft:story/upgrade_tools"), 0L)));
+							"minecraft:nether/root", "minecraft:story/upgrade_tools"))));
 			command(context, game, "advancement grant @a only minecraft:story/enter_the_nether");
 			expect(context, game, 2, 4);
 
@@ -65,10 +59,6 @@ public class OrderClientTest implements FabricClientGameTest {
 	private static void command(ClientGameTestContext context, TestSingleplayerContext game, String command) {
 		game.getServer().runCommand(command);
 		context.waitTicks(10);
-	}
-
-	private static int seconds(TestSingleplayerContext game) {
-		return game.getServer().computeOnServer(server -> Progress.seconds(server.getPlayerList().getPlayers().get(0)));
 	}
 
 	private static String queued(TestSingleplayerContext game, int index) {

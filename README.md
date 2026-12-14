@@ -4,7 +4,7 @@ Fabric-Mod für Minecraft 26.4. Die Leiste oben zeigt, welches Advancement als n
 
 ## Befehle
 
-- `/start` startet die Challenge (geht auch ohne Cheats). Ab dann läuft oben rechts in der Leiste ein Timer (Stunden:Minuten:Sekunden). Er pausiert mit dem Spiel und bleibt stehen, wenn alles geschafft ist.
+- `/start` startet die Challenge (geht auch ohne Cheats).
 - `/skip` überspringt die aktuelle Aufgabe. Sie kommt am Ende wieder, der Zähler bleibt gleich.
 
 ## Regeln

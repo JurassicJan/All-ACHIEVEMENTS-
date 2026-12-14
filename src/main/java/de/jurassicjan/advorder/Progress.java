@@ -18,15 +18,14 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 /** Der Durchgang eines Spielers: geschaffte Vorgaben und die noch offenen in ihrer Reihenfolge. */
 public final class Progress {
-	public record Run(int total, List<String> queue, long ticks) {
+	public record Run(int total, List<String> queue) {
 		Run with(int newTotal, List<String> newQueue) {
-			return new Run(newTotal, List.copyOf(newQueue), ticks);
+			return new Run(newTotal, List.copyOf(newQueue));
 		}
 
 		static final Codec<Run> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.INT.fieldOf("total").forGetter(Run::total),
-				Codec.STRING.listOf().fieldOf("queue").forGetter(Run::queue),
-				Codec.LONG.optionalFieldOf("ticks", 0L).forGetter(Run::ticks)
+				Codec.STRING.listOf().fieldOf("queue").forGetter(Run::queue)
 		).apply(instance, Run::new));
 	}
 
@@ -58,12 +57,6 @@ public final class Progress {
 		return run == null ? 0 : run.total();
 	}
 
-	/** Gespielte Zeit seit /start in Sekunden (20 Ticks). Steht still, wenn das Spiel pausiert. */
-	public static int seconds(ServerPlayer player) {
-		Run run = player.getAttached(RUN);
-		return run == null ? 0 : (int) (run.ticks() / 20);
-	}
-
 	/** Die ID der aktuellen Vorgabe oder leer. */
 	public static String current(ServerPlayer player) {
 		return isRunning(player) ? player.getAttached(RUN).queue().get(0) : "";
@@ -71,7 +64,7 @@ public final class Progress {
 
 	static void start(MinecraftServer server, ServerPlayer player) {
 		List<String> queue = AdvancementOrder.newQueue();
-		player.setAttached(RUN, new Run(queue.size(), List.copyOf(queue), 0L));
+		player.setAttached(RUN, new Run(queue.size(), List.copyOf(queue)));
 		reset(server, player);
 	}
 
@@ -126,8 +119,6 @@ public final class Progress {
 		}
 
 		Run run = player.getAttached(RUN);
-		run = new Run(run.total(), run.queue(), run.ticks() + 1);
-		player.setAttached(RUN, run);
 		Identifier id = Identifier.parse(run.queue().get(0));
 		AdvancementHolder current = server.getAdvancements().get(id);
 
